@@ -69,7 +69,7 @@ function Footer({ storeSettings, onOpenAdmin, onOpenPolicy }) {
 
         {/* Bottom Row: Copyright & Developer Credit */}
         <div className="pt-5 flex flex-col sm:flex-row items-center justify-between text-stone-400 text-[11px] gap-3 text-center sm:text-right">
-          <span>جميع الحقوق محفوظة © {new Date().getFullYear()} Chic Shop Galena's</span>
+          <span>جميع الحقوق محفوظة © {new Date().getFullYear()}{" "}Chic Shop Galena's</span>
 
           {/* Developer Credit - Exactly like Kayan City */}
           <p className="dev-credit font-sans text-xs sm:text-sm tracking-wide text-stone-400" dir="ltr">
