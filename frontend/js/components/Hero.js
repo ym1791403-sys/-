@@ -116,7 +116,7 @@ function Hero({ storeSettings }) {
               </div>
 
               {/* Floating Decorative Quality Badge */}
-              <div className="absolute -bottom-4 -right-4 sm:-bottom-5 sm:-right-5 bg-white text-stone-900 p-3 sm:p-4 rounded-2xl shadow-2xl border border-stone-100 flex items-center gap-3">
+              <div className="absolute -top-4 -right-4 sm:-top-5 sm:-right-5 bg-white text-stone-900 p-3 sm:p-4 rounded-2xl shadow-2xl border border-stone-100 flex items-center gap-3">
                 <div className="w-10 h-10 sm:w-12 sm:h-12 rounded-xl bg-amber-50 text-amber-700 flex items-center justify-center text-lg sm:text-xl">
                   <i className="fa-solid fa-gem"></i>
                 </div>
