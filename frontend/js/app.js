@@ -1017,45 +1017,60 @@ function App() {
       createdAt: new Date().toISOString()
     };
 
+    // The order must actually reach the database before the customer is
+    // told it succeeded. Swallowing a save failure here would show a
+    // success screen (and clear the cart) for an order nobody receives.
+    if (!window.db) {
+      setIsSubmittingOrder(false);
+      showToast("تعذر إرسال الطلب الآن — تحققي من الاتصال وحاولي مرة أخرى", "error");
+      return;
+    }
     try {
-      if (window.db) {
-        await withDbTimeout(window.db.ref("orders").push(orderData));
-        // Public tracking copy: status + totals + items only, NO customer
-        // data. The phone is stored only as a SHA-256 hash so customers
-        // can still look up their order by phone.
-        const phoneHash = await hashPhoneNumber(phoneDigits);
-        window.db.ref("order_tracking/" + orderNumber).set({
-          orderNumber,
-          phoneHash,
-          status: "جديد",
-          items: cart.map(item => ({ id: item.id || "", name: item.name || "", quantity: item.quantity || 1, price: item.price || 0 })),
-          subtotal,
-          shippingCost,
-          promoCode: appliedCoupon ? appliedCoupon.code : null,
-          discount: promoDiscount,
-          grandTotal,
-          createdAt: new Date().toISOString()
-        }).catch(() => {});
-        // Decrease stock for ordered items (only products with a numeric stock)
-        const ServerValue = (typeof firebase !== "undefined" && firebase.database) ? firebase.database.ServerValue : null;
-        if (ServerValue) {
-          cart.forEach(item => {
-            const prod = products.find(p => p.id === item.id);
-            if (prod && typeof prod.stock === "number") {
-              window.db.ref("products/" + item.id + "/stock").set(ServerValue.increment(-item.quantity)).catch(() => {});
-            }
-          });
-          setProducts(prev => prev.map(p => {
-            const item = cart.find(i => i.id === p.id);
-            if (item && typeof p.stock === "number") {
-              return { ...p, stock: Math.max(0, p.stock - item.quantity) };
-            }
-            return p;
-          }));
-        }
+      await withDbTimeout(window.db.ref("orders").push(orderData));
+    } catch (err) {
+      console.error("Order save failed:", err);
+      setIsSubmittingOrder(false);
+      showToast("تعذر إرسال الطلب — تحققي من الاتصال وحاولي مرة أخرى، وسلة التسوق محفوظة", "error");
+      return;
+    }
+    // The order itself is saved. The public tracking copy below is
+    // best-effort: if it fails, the order still exists in the admin panel.
+    try {
+      // Public tracking copy: status + totals + items only, NO customer
+      // data. The phone is stored only as a SHA-256 hash so customers
+      // can still look up their order by phone.
+      const phoneHash = await hashPhoneNumber(phoneDigits);
+      await withDbTimeout(window.db.ref("order_tracking/" + orderNumber).set({
+        orderNumber,
+        phoneHash,
+        status: "جديد",
+        items: cart.map(item => ({ id: item.id || "", name: item.name || "", quantity: item.quantity || 1, price: item.price || 0 })),
+        subtotal,
+        shippingCost,
+        promoCode: appliedCoupon ? appliedCoupon.code : null,
+        discount: promoDiscount,
+        grandTotal,
+        createdAt: new Date().toISOString()
+      }));
+      // Decrease stock for ordered items (only products with a numeric stock)
+      const ServerValue = (typeof firebase !== "undefined" && firebase.database) ? firebase.database.ServerValue : null;
+      if (ServerValue) {
+        cart.forEach(item => {
+          const prod = products.find(p => p.id === item.id);
+          if (prod && typeof prod.stock === "number") {
+            window.db.ref("products/" + item.id + "/stock").set(ServerValue.increment(-item.quantity)).catch(() => {});
+          }
+        });
+        setProducts(prev => prev.map(p => {
+          const item = cart.find(i => i.id === p.id);
+          if (item && typeof p.stock === "number") {
+            return { ...p, stock: Math.max(0, p.stock - item.quantity) };
+          }
+          return p;
+        }));
       }
     } catch (err) {
-      console.warn("Order save notice:", err);
+      console.warn("Order tracking copy failed:", err);
     }
 
     if (window.confetti) {
