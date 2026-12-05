@@ -242,8 +242,14 @@ function App() {
     const handleSnapshot = (snapshot) => {
         const fetched = snapshotToList(snapshot);
         if (fetched.length > 0) {
-          setProducts(fetched);
-          localStorage.setItem("store_products", JSON.stringify(fetched));
+          // Merge DB products over the built-in defaults so a partial
+          // database can never shrink the catalog (DB wins per id).
+          const initial = window.INITIAL_PRODUCTS || [];
+          const fetchedIds = new Set(fetched.map(p => p.id));
+          const missing = initial.filter(p => !fetchedIds.has(p.id));
+          const merged = missing.length > 0 ? [...fetched, ...missing] : fetched;
+          setProducts(merged);
+          try { localStorage.setItem("store_products", JSON.stringify(merged)); } catch (e) {}
         } else {
           const initial = window.INITIAL_PRODUCTS || [];
           const saved = localStorage.getItem("store_products");
