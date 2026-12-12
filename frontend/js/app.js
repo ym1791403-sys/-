@@ -248,8 +248,23 @@ function App() {
           const fetchedIds = new Set(fetched.map(p => p.id));
           const missing = initial.filter(p => !fetchedIds.has(p.id));
           const merged = missing.length > 0 ? [...fetched, ...missing] : fetched;
-          setProducts(merged);
-          try { localStorage.setItem("store_products", JSON.stringify(merged)); } catch (e) {}
+          // Restore the authored catalog order: database keys arrive in
+          // lexicographic order (1, 10-16, 2-9), so order by each
+          // product's position in the built-in defaults first, then by
+          // the numeric part of its id for products added later.
+          const orderIndex = new Map(initial.map((p, i) => [String(p.id), i]));
+          const numericId = (id) => {
+            const m = String(id).match(/\d+/);
+            return m ? parseInt(m[0], 10) : Number.MAX_SAFE_INTEGER;
+          };
+          const ordered = [...merged].sort((a, b) => {
+            const ai = orderIndex.has(String(a.id)) ? orderIndex.get(String(a.id)) : Number.MAX_SAFE_INTEGER;
+            const bi = orderIndex.has(String(b.id)) ? orderIndex.get(String(b.id)) : Number.MAX_SAFE_INTEGER;
+            if (ai !== bi) return ai - bi;
+            return numericId(a.id) - numericId(b.id);
+          });
+          setProducts(ordered);
+          try { localStorage.setItem("store_products", JSON.stringify(ordered)); } catch (e) {}
         } else {
           const initial = window.INITIAL_PRODUCTS || [];
           const saved = localStorage.getItem("store_products");
